@@ -1,0 +1,13 @@
+GENESIS 4.0 — Final release candidate verification
+Base: exact GENESIS_Android_v3.5.zip. applicationId com.genesis.life, storage key, existing native code and both neural networks retained. versionCode 15, versionName 4.0.
+PASS (4.0): JavaScript syntax (node --check), Android resource XML parsing, embedded Priority MLP matches ml/priority_model.json.
+PASS (4.0): saved priority model inference on regenerated seed-42 synthetic split: train 99.60% (4800), held-out 99.67% (1200). No new priority training, no actual-user dataset.
+PASS (4.0): tests/learning_ui.py — adaptive MLP actual retraining on 20 synthetic feedback examples, BCE 0.6930756498 -> 0.0317860246, 50 epochs, validation 4/4 from separate 16-sample training; ranking, cache, reset, memory search and failed index rollback. Small synthetic evaluation is not a real-world accuracy estimate.
+PASS (4.0): tests/final_safety_ui.py — invalid priority date, models/ prefix, stale restore rejection, busy restore guard, proposal/brief/chat rollback (mocked persistence and AI).
+PASS (4.0): tests/gen_lab_ui.py — local curiosity, mocked four AI modes, scope separation, references, answers, approval boundary, restore, rollback, deletion.
+PASS (4.0): tests/release_ui.py — generation/embedding diagnostics, simulated HTTP 429, settings and deletion rollback, chat draft preservation.
+PASS (unchanged native policy source): tests/calendar_dates.sh, tests/reminder_policy.sh (independent JVM tests, not Android runtime).
+PASS (v3.5 source before final changes): tests/workspace_ui.py — four record types, CRUD, completion, world/real isolation, mocked GEN, prompt isolation, backup normalization, rollback, chat deletion.
+INCOMPLETE (4.0): workspace_ui, product_ui, crossworld_ui timed out in browser regression batch. These are not final-version passes. Earlier broad concurrent regression batch also timed out. No assertion failure inferred from timeout.
+NOT TESTED: Android SDK APK build/install, device data migration, Keystore, notifications, calendar permissions, actual Gemini service, production distribution. No SDK or test API key in this environment. GitHub Actions build workflow retained but not executed. Browser tests use simulated native bridge and/or Gemini responses. Preview uses browser local storage, not Android encryption.
+Release status: source release candidate, NOT a production-certified or fully device-validated app. Check docs/DEVICE_CHECKLIST.md before submission. Do not uninstall an existing signed app without a backup. Old v2.6 Kotlin/PyTorch project was previously reimplemented, not merged byte-for-byte; old data migration remains unsupported.

@@ -1,0 +1,18 @@
+"""Release checks: Chromium with simulated native bridge, no real API calls."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+root=Path(__file__).resolve().parents[1]
+html=(root/'app/src/main/assets/index.html').read_text()
+stub='''<script>Object.defineProperty(window,'localStorage',{value:{getItem:k=>null,setItem(){},removeItem(){}}});window.GenesisNative={store:{},fail:false,keyFail:false,hasKey:true,calls:[],hasApiKey(){return this.hasKey},setApiKey(k){this.hasKey=true;return true},clearApiKey(){if(this.keyFail)return false;this.hasKey=false;return true},getSecureValue(k){return this.store[k]??null},setSecureValue(k,v){if(this.fail)return false;this.store[k]=v;return true},request(id,model,method,body){this.calls.push(method);const status=method==='embedContent'&&this.embedFail?429:200;const response=method==='embedContent'?{embedding:{values:[1,0,0]}}:{candidates:[{content:{parts:[{text:'OK'}]}}]};setTimeout(()=>window.nativeReply(id,status,JSON.stringify(response)),30)}};</script>'''
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox']); page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True); errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
+ page.set_content(html.replace('<head>','<head>'+stub,1));page.get_by_role('button',name='설정',exact=True).click();page.get_by_role('button',name='연결 확인').click();page.locator('#apiTestResult').get_by_text('대화 모델 정상 / 기억 검색 모델 정상').wait_for(); assert page.evaluate('GenesisNative.calls')==['generateContent','embedContent']
+ page.evaluate('GenesisNative.embedFail=true');page.get_by_role('button',name='연결 확인').click();page.locator('#apiTestResult').get_by_text('Gemini 오류 429',exact=False).wait_for();assert '대화 모델 정상' in page.locator('#apiTestResult').inner_text()
+ page.locator('#model').fill('another-model');page.get_by_role('button',name='연결 확인').click();page.get_by_text('변경한 설정을 먼저 저장해 주세요.').wait_for();assert len(page.evaluate('GenesisNative.calls'))==4
+ page.evaluate('GenesisNative.fail=true');page.get_by_role('button',name='설정 저장').click();assert page.evaluate('state.model')=='gemini-3.8-flash';page.evaluate('GenesisNative.fail=false');page.locator('#model').fill('gemini-3.8-flash')
+ page.evaluate('GenesisNative.keyFail=true');page.get_by_role('button',name='API 키 삭제').click();page.get_by_text('API 키 삭제에 실패했어요.',exact=False).wait_for();assert page.evaluate('hasAIKey()')
+ page.evaluate("state.tasks=[{id:'keep',title:'기존 기록',date:'',done:false,importance:2,minutes:30}];GenesisNative.fail=true");page.get_by_role('button',name='모든 기록 삭제').click();assert page.evaluate('state.tasks[0].id')=='keep';assert page.evaluate('hasAIKey()')
+ page.get_by_role('button',name='닫기').click();page.get_by_role('button',name='AI 비서',exact=True).click();page.locator('#msg').fill('저장 실패 테스트');page.get_by_role('button',name='전송').click();assert page.evaluate('state.chat.length')==0;assert page.locator('#msg').input_value()=='저장 실패 테스트';assert len(page.evaluate('GenesisNative.calls'))==4
+ page.evaluate('GenesisNative.fail=false;GenesisNative.keyFail=false');page.get_by_role('button',name='설정',exact=True).click();page.get_by_role('button',name='모든 기록 삭제').click();assert page.evaluate('state.tasks.length')==0;assert not page.evaluate('hasAIKey()');assert not errors,errors
+ print('PASS: generation and embedding diagnostics, partial 429, unsaved setting guard, settings rollback, failed key deletion, full deletion rollback, unsent chat preservation, successful deletion; no JS errors.');b.close()

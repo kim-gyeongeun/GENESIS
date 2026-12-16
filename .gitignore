@@ -1,0 +1,19 @@
+.gradle/
+.idea/
+**/build/
+local.properties
+*.jks
+*.apk
+
+.env
+.env.*
+*.keystore
+__pycache__/
+*.gbackup
+
+# Local-only secrets and temporary files
+.DS_Store
+*.log
+*.aab
+*.bak
+*.tmp
